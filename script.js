@@ -339,6 +339,11 @@ gameRef.onSnapshot((doc) => {
         } else {
             currentQuiz = null; 
         }
+
+        // 親機を再読み込みしても、次に出すクイズの番号が先頭に戻らないよう、Firestoreの値を引き継ぐ
+        if (currentRole === 'master' && typeof data.nextQuizIndex === 'number') {
+            quizIndex = data.nextQuizIndex;
+        }
         
         if (currentRole === 'player') {
             // 抽選履歴が「あり」から「なし」に変わったら、ゲームがリセットされたとみなし新しいカードを作る
@@ -779,6 +784,7 @@ function triggerQuiz() {
     gameRef.set({
         isQuizActive: true,
         currentQuizData: currentQuiz,
+        nextQuizIndex: quizIndex + 1,
         fastestAnswer: [], 
         lastUpdated: firebase.firestore.FieldValue.serverTimestamp()
     }, { merge: true });
@@ -981,6 +987,7 @@ function resetGame() {
             drawnPrefectures: [],
             isQuizActive: false,
             currentQuizData: null,
+            nextQuizIndex: 0,
             fastestAnswer: [],
         }, { merge: true }),
         deleteAllDocs('bingoWinners'),
