@@ -287,7 +287,6 @@ function initializeApp() {
     // ★★★ ボタンに関数を安全に紐づけ直す（エラー対策） ★★★
     const drawNextButton = document.getElementById('draw-next-button');
     const triggerButton = document.getElementById('quiz-trigger-button');
-    const endJudgeButton = document.querySelector('#quiz-control-section button'); // 回答受付終了ボタン
 
     if (drawNextButton) {
         drawNextButton.addEventListener('click', drawNext);
@@ -295,9 +294,7 @@ function initializeApp() {
     if (triggerButton) {
         triggerButton.addEventListener('click', triggerQuiz);
     }
-    if (endJudgeButton) {
-        endJudgeButton.addEventListener('click', endQuizReceptionAndJudge);
-    }
+    // 回答受付終了ボタンは index.html の onclick で呼ぶ(ここでも紐づけると、1回押すたびに判定が2回実行され、正解数が倍になる)
 
     const showResultsButton = document.getElementById('show-results-button');
     const resetGameButton = document.getElementById('reset-game-button');
