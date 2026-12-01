@@ -162,6 +162,7 @@ let prefectureImageCredits = {
 let currentDrawnPrefectures = [];
 let currentQuiz = null;
 let quizIndex = 0;
+let isJudging = false; // 判定の二重実行(連打・複数タブ)で正解数が二重に加算されるのを防ぐ
 let currentRole = 'player';
 let autoResultsShown = false; // 参加者全員のビンゴ達成による自動発表が済んだかどうか（親機のみ使用）
 let lastKnownDrawnCount = null; // ゲームリセット検知用（子機のみ使用）
@@ -632,6 +633,8 @@ function resetQuizState() {
     document.getElementById('quiz-control-section').style.display = 'block';
     document.getElementById('bonus-section').style.display = 'none';
     clearBonusInput();
+    const judgeBtn = document.querySelector('#quiz-control-section button');
+    if (judgeBtn) judgeBtn.disabled = false;
 
   // ★★★ 修正箇所: 結果表示エリアのテキストをクリア ★★★
     document.getElementById('quiz-result').textContent = ""; // 判定結果メッセージをクリア
@@ -845,11 +848,26 @@ function endQuizReceptionAndJudge() {
         return;
     }
     
-    // 1. Firebaseの状態を更新し、回答受付を終了 (isQuizActive = false)
-    gameRef.set({ isQuizActive: false }, { merge: true });
+    // 判定の連打を防ぐ(ボタンを押せなくし、実行中の再実行は無視する)
+    if (isJudging) return;
+    isJudging = true;
+    const judgeButton = document.querySelector('#quiz-control-section button');
+    if (judgeButton) judgeButton.disabled = true;
+
+    // 1. 回答受付を終了 (isQuizActive を true → false にできた1回だけ、判定に進む)
+    //    別の画面ですでに判定済みの場合は、正解数を二重に加算しないよう何もしない
+    db.runTransaction(tx => tx.get(gameRef).then(doc => {
+        if (!doc.exists || doc.data().isQuizActive !== true) return false;
+        tx.set(gameRef, { isQuizActive: false }, { merge: true });
+        return true;
+    })).then(started => {
+        if (!started) {
+            document.getElementById('quiz-result').textContent = "すでに判定済みです。";
+            return null;
+        }
 
     // 2. 回答を新コレクションから読み込む
-    db.collection('quizAnswers').get().then(snapshot => {
+    return db.collection('quizAnswers').get().then(snapshot => {
         const allAnswers = [];
 
         snapshot.forEach(doc => {
@@ -930,11 +948,13 @@ function endQuizReceptionAndJudge() {
         const deletePromises = allAnswers.map(ans => db.collection('quizAnswers').doc(ans.userId).delete());
         
         return Promise.all([lotteryPromise, ...deletePromises]);
+    });
     })
     .catch(error => {
         console.error("Quiz submission/judgment failed:", error);
         document.getElementById('quiz-result').textContent = "判定エラーが発生しました。コンソールを確認してください。";
-    });
+    })
+    .then(() => { isJudging = false; });
 }
 
 // 当選者が開けるマスの入力欄を空にする(前回の入力やエラーメッセージを残さない)
