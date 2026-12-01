@@ -131,6 +131,15 @@ button {
     line-height: 1;
     padding: 0 10px !important;
     vertical-align: middle;
+    animation: correct-bounce 0.9s ease-in-out infinite;
+}
+/* 正解のアイコンを、ぴょんぴょん跳ねさせて目立たせる */
+@keyframes correct-bounce {
+    0%, 100% { transform: translateY(0) scale(1); }
+    50% { transform: translateY(-10px) scale(1.12); }
+}
+@media (prefers-reduced-motion: reduce) {
+    #player-quiz-answer-section button.correct-answer { animation: none; }
 }
 
 /* 回答が送信されたボタンのスタイル */
