@@ -905,23 +905,23 @@ function endQuizReceptionAndJudge() {
         // 3. 抽選ロジックと結果表示
         let lotteryPromise = Promise.resolve();
         if (correctAnswers.length > 0) {
-            // ビンゴ達成済みの人はマスを開けても意味がないので、抽選対象から外す(全員達成済みなら全正解者から抽選)
-            lotteryPromise = db.collection('bingoWinners').get().then(winnersSnapshot => {
-                const bingoUserIds = new Set();
-                winnersSnapshot.forEach(doc => bingoUserIds.add(doc.id));
-                const notYetBingo = correctAnswers.filter(a => !bingoUserIds.has(a.userId));
-                const pool = notYetBingo.length > 0 ? notYetBingo : correctAnswers;
-                return { pool, excluded: correctAnswers.length - notYetBingo.length, allBingo: notYetBingo.length === 0 };
+            // 9マスがすべて空いた人は、マスを開けても意味がないので抽選対象から外す(全員が全空きなら全正解者から抽選)
+            lotteryPromise = db.collection('fullCardWinners').get().then(winnersSnapshot => {
+                const fullCardUserIds = new Set();
+                winnersSnapshot.forEach(doc => fullCardUserIds.add(doc.id));
+                const notYetFull = correctAnswers.filter(a => !fullCardUserIds.has(a.userId));
+                const pool = notYetFull.length > 0 ? notYetFull : correctAnswers;
+                return { pool, excluded: correctAnswers.length - notYetFull.length, allFull: notYetFull.length === 0 };
             }).catch(error => {
-                // 達成者一覧が取れなくても進行は止めない(全正解者から抽選)
-                console.error("ビンゴ達成者の取得に失敗しました:", error);
-                return { pool: correctAnswers, excluded: 0, allBingo: false };
-            }).then(({ pool, excluded, allBingo }) => {
+                // 全空き者の一覧が取れなくても進行は止めない(全正解者から抽選)
+                console.error("9マス全空きの記録の取得に失敗しました:", error);
+                return { pool: correctAnswers, excluded: 0, allFull: false };
+            }).then(({ pool, excluded, allFull }) => {
                 const winner = pool[Math.floor(Math.random() * pool.length)];
 
                 let note = '';
-                if (allBingo) note = '（正解者は全員ビンゴ達成済みのため、全員から抽選）';
-                else if (excluded > 0) note = `（ビンゴ達成済みの${excluded}人を除いて抽選）`;
+                if (allFull) note = '（正解者は全員9マス全空きのため、全員から抽選）';
+                else if (excluded > 0) note = `（9マス全空きの${excluded}人を除いて抽選）`;
                 resultElement.textContent = `🎉 当選者ID: ${winner.userId}！ボーナス権利獲得！🎉${note}`;
                 resultElement.style.color = 'green';
 
