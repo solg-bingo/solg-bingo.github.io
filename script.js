@@ -417,7 +417,9 @@ function handlePlayerQuizUI(data) {
         buttons.forEach(btn => {
             btn.disabled = false;
             btn.classList.remove('answered');
+            btn.classList.remove('correct-answer');
         });
+        quizSection.classList.remove('judged');
         if (blocker) blocker.style.display = 'none';
         
     } else {
@@ -432,7 +434,28 @@ function handlePlayerQuizUI(data) {
         }
         
         message.textContent = "";
+
+        // 判定が終わったら、正解のボタンを強調し、自分の回答が合っていたかを知らせる
+        if (data.judgedAnswer && currentQuiz) {
+            showJudgedResult(data.judgedAnswer, quizSection, message, buttons);
+        }
     }
+}
+
+// 子機: 正解のボタン(✊✌️✋)を強調して表示する
+function showJudgedResult(correctMark, quizSection, message, buttons) {
+    const handNames = ['ぐー', 'ちょき', 'ぱー'];
+    const handMarks = ['✊', '✌️', '✋'];
+    const correctIndex = handNames.indexOf(correctMark);
+    if (correctIndex < 0) return;
+    const list = Array.from(buttons);
+    list.forEach((btn, i) => btn.classList.toggle('correct-answer', i === correctIndex));
+    quizSection.classList.add('judged');
+    const myIndex = list.findIndex(btn => btn.classList.contains('answered'));
+    const label = `${handMarks[correctIndex]} ${correctMark}`;
+    if (myIndex === correctIndex) message.textContent = `🎉 正解です！（${label}）`;
+    else if (myIndex >= 0) message.textContent = `残念… 正解は ${label} でした`;
+    else message.textContent = `正解は ${label} でした`;
 }
 
 // =================================================================
@@ -645,8 +668,10 @@ function resetQuizState() {
         // 子機のボタンのスタイルとクリックブロッカーをリセット
         playerQuizSection.querySelectorAll('button').forEach(btn => {
             btn.classList.remove('answered');
+            btn.classList.remove('correct-answer');
             btn.disabled = false;
         });
+        playerQuizSection.classList.remove('judged');
         document.getElementById('player-quiz-message').textContent = "";
         
         const blocker = document.getElementById('click-blocker');
@@ -659,6 +684,7 @@ function resetQuizState() {
     gameRef.set({
         isQuizActive: false,
         currentQuizData: null,
+        judgedAnswer: null,
         lastUpdated: firebase.firestore.FieldValue.serverTimestamp()
     }, { merge: true });
 }
@@ -787,6 +813,7 @@ function triggerQuiz() {
         isQuizActive: true,
         currentQuizData: currentQuiz,
         nextQuizIndex: quizIndex + 1,
+        judgedAnswer: null,
         fastestAnswer: [], 
         lastUpdated: firebase.firestore.FieldValue.serverTimestamp()
     }, { merge: true });
@@ -857,7 +884,7 @@ function endQuizReceptionAndJudge() {
     //    別の画面ですでに判定済みの場合は、正解数を二重に加算しないよう何もしない
     db.runTransaction(tx => tx.get(gameRef).then(doc => {
         if (!doc.exists || doc.data().isQuizActive !== true) return false;
-        tx.set(gameRef, { isQuizActive: false }, { merge: true });
+        tx.set(gameRef, { isQuizActive: false, judgedAnswer: quizDataSnapshot.answer }, { merge: true });
         return true;
     })).then(started => {
         if (!started) {
@@ -1004,6 +1031,7 @@ function applyBonusDraw() {
     drawnPrefectures: firebase.firestore.FieldValue.arrayUnion(bonusPrefecture),
     isQuizActive: false,
     currentQuizData: null,
+    judgedAnswer: null,
     lastUpdated: firebase.firestore.FieldValue.serverTimestamp()
 }, { merge: true }) 
     .then(() => {
@@ -1028,6 +1056,7 @@ function resetGame() {
             drawnPrefectures: [],
             isQuizActive: false,
             currentQuizData: null,
+            judgedAnswer: null,
             nextQuizIndex: 0,
             fastestAnswer: [],
         }, { merge: true }),

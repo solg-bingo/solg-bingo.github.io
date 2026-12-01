@@ -119,6 +119,18 @@ button {
     margin: 0 5px;
 }
 
+/* 判定後: 正解のボタンを緑で強調し、ほかのボタンは薄くする */
+#player-quiz-answer-section.judged button {
+    opacity: 0.45;
+}
+#player-quiz-answer-section button.correct-answer {
+    background-color: #2e7d32 !important;
+    color: white !important;
+    border: 4px solid #1b5e20;
+    opacity: 1 !important;
+    transform: scale(1.2);
+}
+
 /* 回答が送信されたボタンのスタイル */
 .answered {
     background-color: #dc3545 !important; /* 赤色に変更 */
