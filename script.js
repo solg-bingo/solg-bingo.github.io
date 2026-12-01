@@ -635,6 +635,8 @@ function resetQuizState() {
 
   // ★★★ 修正箇所: 結果表示エリアのテキストをクリア ★★★
     document.getElementById('quiz-result').textContent = ""; // 判定結果メッセージをクリア
+    const correctAnswerEl = document.getElementById('quiz-correct-answer');
+    if (correctAnswerEl) { correctAnswerEl.textContent = ""; correctAnswerEl.style.display = 'none'; }
     document.getElementById('first-answer-display').textContent = ""; // 回答者IDの情報をクリア
     // ★★★ 修正箇所終わり ★★★
 
@@ -880,6 +882,17 @@ function endQuizReceptionAndJudge() {
         const resultElement = document.getElementById('quiz-result');
         const correctAnswers = []; 
         const correctMark = quizDataSnapshot.answer; // 隔離されたデータを使用
+
+        // 判定のあとに、正解を親機の画面に出す
+        const handNames = ['ぐー', 'ちょき', 'ぱー'];
+        const handMarks = ['✊', '✌️', '✋'];
+        const correctIndex = handNames.indexOf(correctMark);
+        const correctChoice = (quizDataSnapshot.choices || [])[correctIndex] || '';
+        const correctAnswerEl = document.getElementById('quiz-correct-answer');
+        if (correctAnswerEl) {
+            correctAnswerEl.textContent = `正解: ${handMarks[correctIndex] || ''} ${correctMark}　${correctChoice}`;
+            correctAnswerEl.style.display = 'block';
+        }
 
         allAnswers.forEach(answer => {
             if (answer.answer === correctMark) { 
