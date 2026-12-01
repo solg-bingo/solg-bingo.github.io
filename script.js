@@ -890,14 +890,14 @@ function endQuizReceptionAndJudge() {
         document.getElementById('first-answer-display').textContent = `回答総数: ${allAnswers.length}件。正解者数: ${correctAnswers.length}人。`;
 
         // 正解者全員の累計正解数をランキング用に加算
-        correctAnswers.forEach(answer => {
+        const statsPromises = correctAnswers.map(answer =>
             db.collection('quizStats').doc(answer.userId).set({
                 userId: answer.userId,
                 correctCount: firebase.firestore.FieldValue.increment(1)
             }, { merge: true }).catch(error => {
                 console.error("クイズ正解数の記録に失敗しました:", error);
-            });
-        });
+            })
+        );
 
         // 3. 抽選ロジックと結果表示
         let lotteryPromise = Promise.resolve();
@@ -922,6 +922,14 @@ function endQuizReceptionAndJudge() {
                 resultElement.textContent = `🎉 当選者ID: ${winner.userId}！ボーナス権利獲得！🎉${note}`;
                 resultElement.style.color = 'green';
 
+                // 全自治体が出ていて、開けられるマスがないときは、ボーナスを飛ばして通常の画面に戻る
+                if (targetPrefectures.length > 0 && currentDrawnPrefectures.length >= targetPrefectures.length) {
+                    resultElement.textContent = `🎉 当選者ID: ${winner.userId}！（全自治体が出ているため、ボーナスはありません）`;
+                    document.getElementById('quiz-control-section').style.display = 'none';
+                    setTimeout(() => { resetQuizState(); }, 5000);
+                    return;
+                }
+
                 document.getElementById('quiz-control-section').style.display = 'none';
                 clearBonusInput();
                 document.getElementById('bonus-section').style.display = 'block';
@@ -944,7 +952,10 @@ function endQuizReceptionAndJudge() {
         // 4. クイズ終了後の回答ドキュメントの削除 (重要)
         const deletePromises = allAnswers.map(ans => db.collection('quizAnswers').doc(ans.userId).delete());
         
-        return Promise.all([lotteryPromise, ...deletePromises]);
+        // 正解数の加算が終わったら、最終結果の表示中は、景品当選者などを最新の内容に更新する
+        return Promise.all([lotteryPromise, ...statsPromises, ...deletePromises]).then(() => {
+            if (autoResultsShown) showFinalResults();
+        });
     });
     })
     .catch(error => {
